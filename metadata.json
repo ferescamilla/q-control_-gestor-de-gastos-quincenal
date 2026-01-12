@@ -1,0 +1,5 @@
+{
+  "name": "Q-Control: Gestor de Gastos Quincenal",
+  "description": "Una aplicación inteligente para gestionar tu presupuesto quincenal, calculando gastos prorrateados y ofreciendo consejos financieros con IA.",
+  "requestFramePermissions": []
+}
