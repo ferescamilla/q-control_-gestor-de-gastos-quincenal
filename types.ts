@@ -19,7 +19,7 @@ export enum Category {
 }
 
 export interface Expense {
-  id: string;
+  id?: string;
   description: string;
   amount: number;
   frequency: Frequency;

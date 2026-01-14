@@ -78,34 +78,43 @@ export default function App() {
     };
 
     try {
-      if (expense.id && expense.id.length > 30) { // Check if it's a UUID
+      let savedExpense = { ...expense };
+
+      if (expense.id) {
+        // Update existing expense
         await supabase
           .from('expenses')
           .update(expenseData)
           .eq('id', expense.id);
       } else {
-        const { data } = await supabase
+        // Insert new expense
+        const { data, error } = await supabase
           .from('expenses')
           .insert([expenseData])
           .select()
           .single();
 
+        if (error) throw error;
+
         if (data) {
-          expense.id = data.id;
+          savedExpense = {
+            ...expense,
+            id: data.id
+          };
         }
       }
 
       setState(prev => {
-        const exists = prev.expenses.some(e => e.id === expense.id);
+        const exists = prev.expenses.some(e => e.id === savedExpense.id);
         if (exists) {
           return {
             ...prev,
-            expenses: prev.expenses.map(e => e.id === expense.id ? expense : e)
+            expenses: prev.expenses.map(e => e.id === savedExpense.id ? savedExpense : e)
           };
         }
         return {
           ...prev,
-          expenses: [expense, ...prev.expenses]
+          expenses: [savedExpense, ...prev.expenses]
         };
       });
     } catch (error) {
@@ -113,7 +122,8 @@ export default function App() {
     }
   };
 
-  const deleteExpense = async (id: string) => {
+  const deleteExpense = async (id?: string) => {
+    if (!id) return;
     try {
       await supabase.from('expenses').delete().eq('id', id);
       setState(prev => ({
@@ -125,7 +135,8 @@ export default function App() {
     }
   };
 
-  const togglePaid = async (id: string) => {
+  const togglePaid = async (id?: string) => {
+    if (!id) return;
     const expense = state.expenses.find(e => e.id === id);
     if (!expense) return;
 
