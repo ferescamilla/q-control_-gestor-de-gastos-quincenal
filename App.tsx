@@ -7,6 +7,8 @@ import { FinancialAdvisor } from './components/FinancialAdvisor';
 import { Plus, Settings } from 'lucide-react';
 import { formatCurrency } from './utils/financeUtils';
 import { supabase } from './services/supabase';
+import { Login } from './components/Login';
+import { User } from '@supabase/supabase-js';
 
 const STORAGE_KEY = 'qcontrol_data';
 
@@ -22,45 +24,68 @@ export default function App() {
   const [isEditingIncome, setIsEditingIncome] = useState(false);
   const [tempIncome, setTempIncome] = useState(state.income.toString());
   const [isLoading, setIsLoading] = useState(true);
+  const [user, setUser] = useState<User | null>(null);
 
-  // Load data from Supabase
   useEffect(() => {
-    async function loadData() {
-      setIsLoading(true);
-      try {
-        // Load income
-        const { data: budgetData } = await supabase
-          .from('budget_settings')
-          .select('income')
-          .single();
-
-        // Load expenses
-        const { data: expensesData } = await supabase
-          .from('expenses')
-          .select('*')
-          .order('date', { ascending: false });
-
-        setState({
-          income: budgetData?.income || 15000,
-          expenses: (expensesData || []).map(e => ({
-            id: e.id,
-            description: e.description,
-            amount: e.amount,
-            frequency: e.frequency,
-            date: e.date,
-            paymentDate: e.payment_date,
-            category: e.category,
-            isRecurring: e.is_recurring
-          }))
-        });
-      } catch (error) {
-        console.error('Error loading data:', error);
-      } finally {
+    // Check current session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null);
+      if (session) {
+        loadData();
+      } else {
         setIsLoading(false);
       }
-    }
-    loadData();
+    });
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      if (session) {
+        loadData();
+      } else {
+        setState(initialState);
+      }
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
+
+  async function loadData() {
+    setIsLoading(true);
+    try {
+      // Load income
+      const { data: budgetData } = await supabase
+        .from('budget_settings')
+        .select('income')
+        .single();
+
+      // Load expenses
+      const { data: expensesData } = await supabase
+        .from('expenses')
+        .select('*')
+        .order('date', { ascending: false });
+
+      setState({
+        income: budgetData?.income || 15000,
+        expenses: (expensesData || []).map(e => ({
+          id: e.id,
+          description: e.description,
+          amount: e.amount,
+          frequency: e.frequency,
+          date: e.date,
+          paymentDate: e.payment_date,
+          category: e.category,
+          isRecurring: e.is_recurring
+        }))
+      });
+    } catch (error) {
+      console.error('Error loading data:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  // Remove the old loadData useEffect
 
   useEffect(() => {
     setTempIncome(state.income.toString());
@@ -196,6 +221,14 @@ export default function App() {
     }
   };
 
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+  };
+
+  if (!user && !isLoading) {
+    return <Login />;
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-20">
       {/* Navbar */}
@@ -232,13 +265,31 @@ export default function App() {
                   </div>
                 )}
               </div>
-              <button
-                onClick={openNewExpenseForm}
-                className="bg-brand-600 hover:bg-brand-700 text-white p-2 rounded-full shadow-lg shadow-brand-200 transition-all active:scale-95 md:px-4 md:py-2 md:rounded-xl md:flex md:items-center md:gap-2"
-              >
-                <Plus className="w-6 h-6 md:w-5 md:h-5" />
-                <span className="hidden md:inline font-medium">Nuevo Gasto</span>
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={openNewExpenseForm}
+                  className="bg-brand-600 hover:bg-brand-700 text-white p-2 rounded-full shadow-lg shadow-brand-200 transition-all active:scale-95 md:px-4 md:py-2 md:rounded-xl md:flex md:items-center md:gap-2"
+                >
+                  <Plus className="w-6 h-6 md:w-5 md:h-5" />
+                  <span className="hidden md:inline font-medium">Nuevo Gasto</span>
+                </button>
+
+                {user && (
+                  <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
+                    <img
+                      src={user.user_metadata.avatar_url}
+                      alt={user.user_metadata.full_name}
+                      className="w-8 h-8 rounded-full border border-slate-200 shadow-sm"
+                    />
+                    <button
+                      onClick={handleLogout}
+                      className="hidden md:block text-xs font-bold text-slate-500 hover:text-red-500 transition-colors"
+                    >
+                      Salir
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
